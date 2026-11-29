@@ -204,6 +204,8 @@ int main(int argc, char *argv[])
         frame[2] = 0x04;
         frame[3] = 0x0A;
         frame[4] = 1;
+        frame[5] = 0x01;
+        frame[6] = 0x00;
         const uint16_t crc = ccsds_guard::ccsds::TcFrameParser::compute_crc16_ccitt(
             std::span<const uint8_t>(frame.data(), 9));
         frame[9] = (crc >> 8) & 0xFF;

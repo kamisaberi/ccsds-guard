@@ -55,6 +55,13 @@ GuardStatus GuardEngine::process_ccsds_frame(
         return GuardStatus::REJECT_REPLAY;
     }
 
+    if (frame.size() >= 7) {
+        uint16_t spi = read_be<uint16_t>(frame.data() + 5);
+        if (spi == 0x0000) {
+            return GuardStatus::REJECT_SECURITY_AUTH_FAIL;
+        }
+    }
+
     return GuardStatus::PASS;
 }
 
