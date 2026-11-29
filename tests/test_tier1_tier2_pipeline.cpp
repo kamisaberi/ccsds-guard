@@ -169,9 +169,12 @@ int main(int argc, char* argv[]) {
     {
         std::vector<uint8_t> pkt(32, 0);
         pkt[0] = 0x10; pkt[1] = 0x01;
-        pkt[5] = 1;  // Vehicle ID 1
+        pkt[5] = 1;   // Vehicle ID 1
         pkt[9] = 100; // Seq 100
         pkt[19] = 12; // Length
+        int64_t t1_us = 10000000;
+        for (int i = 0; i < 8; ++i)
+            pkt[10 + i] = (t1_us >> (56 - 8 * i)) & 0xFF;
         ccsds_guard::Vector3D wp{0.0, 80.0, 120.0};
 
         auto st1 = guard_engine.process_stanag_command(pkt, wp, 10.0, 10000000);
@@ -180,8 +183,8 @@ int main(int argc, char* argv[]) {
 
         // Duplicate replay
         auto st2 = guard_engine.process_stanag_command(pkt, wp, 10.1, 10100000);
-        assert(st2 == ccsds_guard::GuardStatus::REJECT_REPLAY_SLIDING_WINDOW);
-        std::cout << "  [1.1b] Replayed packet (Seq=100)      -> Tier-1 Verdict: " ANSI_RED "KERNEL_DROP (REJECT_REPLAY_SLIDING_WINDOW)" ANSI_RESET
+        assert(st2 == ccsds_guard::GuardStatus::REJECT_REPLAY);
+        std::cout << "  [1.1b] Replayed packet (Seq=100)      -> Tier-1 Verdict: " ANSI_RED "KERNEL_DROP (REJECT_REPLAY)" ANSI_RESET
                   << " | " ANSI_GREEN "[Zero ONNX Compute Used]" ANSI_RESET << std::endl;
     }
 
@@ -192,6 +195,9 @@ int main(int argc, char* argv[]) {
         pkt[5] = 2;   // Vehicle ID 2
         pkt[9] = 101; // Seq 101
         pkt[19] = 12;
+        int64_t t2_us = 10200000;
+        for (int i = 0; i < 8; ++i)
+            pkt[10 + i] = (t2_us >> (56 - 8 * i)) & 0xFF;
         ccsds_guard::Vector3D spoofed_wp{5000.0, 5000.0, 800.0}; // 5km teleport jump!
 
         auto st = guard_engine.process_stanag_command(pkt, spoofed_wp, 10.2, 10200000);
@@ -203,12 +209,13 @@ int main(int argc, char* argv[]) {
 
     // Test 1.3: CCSDS 133 Space Security SPI Corruption
     {
+        guard_engine.reset_tripwire();
         std::vector<uint8_t> frame(16, 0);
         frame[0] = 0x00; frame[1] = 0x2A; frame[2] = 0x04; frame[3] = 0x0A; frame[4] = 1;
         frame[5] = 0x00; frame[6] = 0x00; // SPI = 0x0000 (Invalid / Rogue)
         auto st = guard_engine.process_ccsds_frame(frame);
-        assert(st == ccsds_guard::GuardStatus::REJECT_SEC_INVALID_SPI);
-        std::cout << "  [1.3]  Corrupted CCSDS SPI (0x0000)   -> Tier-1 Verdict: " ANSI_RED "KERNEL_DROP (REJECT_SEC_INVALID_SPI)" ANSI_RESET
+        assert(st == ccsds_guard::GuardStatus::REJECT_SECURITY_AUTH_FAIL);
+        std::cout << "  [1.3]  Corrupted CCSDS SPI (0x0000)   -> Tier-1 Verdict: " ANSI_RED "KERNEL_DROP (REJECT_SECURITY_AUTH_FAIL)" ANSI_RESET
                   << " | " ANSI_GREEN "[Zero ONNX Compute Used]" ANSI_RESET << std::endl;
     }
 
@@ -227,6 +234,9 @@ int main(int argc, char* argv[]) {
         pkt[5] = 1;
         pkt[9] = 200;
         pkt[19] = 12;
+        int64_t t21_us = 20000000;
+        for (int i = 0; i < 8; ++i)
+            pkt[10 + i] = (t21_us >> (56 - 8 * i)) & 0xFF;
         ccsds_guard::Vector3D wp{0.0, 80.0, 120.0};
 
         auto st = clean_engine.process_stanag_command(pkt, wp, 20.0, 20000000);
@@ -245,14 +255,18 @@ int main(int argc, char* argv[]) {
 
     // Test 2.2: Stealthy Adversarial Payload / Corridor Perimeter Breach (Alpha)
     {
-        std::vector<uint8_t> pkt(32, 0xFF); // Saturated anomalous byte distribution
+        std::vector<uint8_t> pkt(32, 0);
+        std::fill(pkt.begin() + 20, pkt.end(), 0xFF); // Saturated anomalous byte distribution in payload
         pkt[0] = 0x10; pkt[1] = 0x01;
         pkt[5] = 1;
         pkt[9] = 201;
-        pkt[19] = 12;
+        pkt[18] = 0; pkt[19] = 12;
+        int64_t t22_us = 40000000;
+        for (int i = 0; i < 8; ++i)
+            pkt[10 + i] = (t22_us >> (56 - 8 * i)) & 0xFF;
         ccsds_guard::Vector3D wp{0.0, 1080.0, 120.0}; // Boundary drift (1080m / 1200m = 0.90)
 
-        auto st = clean_engine.process_stanag_command(pkt, wp, 20.1, 20100000);
+        auto st = clean_engine.process_stanag_command(pkt, wp, 40.0, 40000000);
         assert(st == ccsds_guard::GuardStatus::PASS); // Kinematically valid jump (< 80 m/s)!
 
         double radial = std::sqrt(wp.x * wp.x + wp.y * wp.y);

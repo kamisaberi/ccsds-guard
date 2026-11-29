@@ -125,18 +125,28 @@ int main(int argc, char *argv[])
         std::vector<uint8_t> packet(32, 0);
         packet[0] = 0x10;
         packet[1] = 0x01;
-        packet[5] = 1;
+        packet[5] = 42;
+        packet[18] = 0;
         packet[19] = 12;
-        ccsds_guard::Vector3D waypoint{0.0, 0.0, 100.0};
-        int64_t time_us = 10'000'000;
-        double time_sec = 10.0;
+        ccsds_guard::Vector3D waypoint{10.0, 20.0, 100.0};
+        int64_t time_us = 1'000'000'000;
+        double time_sec = 1.0;
 
         for (size_t i = 1; i <= ITERATIONS; ++i)
         {
-            packet[9] = static_cast<uint8_t>(i & 0xFF);
+            const uint32_t seq = static_cast<uint32_t>(i);
+            packet[6] = (seq >> 24) & 0xFF;
+            packet[7] = (seq >> 16) & 0xFF;
+            packet[8] = (seq >> 8) & 0xFF;
+            packet[9] = seq & 0xFF;
+
             time_us += 1000;
             time_sec += 0.001;
             waypoint.x += 0.01;
+
+            for (int b = 0; b < 8; ++b) {
+                packet[10 + b] = static_cast<uint8_t>((time_us >> (56 - 8 * b)) & 0xFF);
+            }
 
             const uint64_t t0 = ccsds_guard::core::TscClock::rdtsc();
             const auto st = engine.process_stanag_command(packet, waypoint, time_sec, time_us);
@@ -146,6 +156,12 @@ int main(int argc, char *argv[])
             {
                 latencies_ns.push_back(ccsds_guard::core::TscClock::cycles_to_nanoseconds(t1 - t0));
             }
+        }
+
+        if (latencies_ns.empty())
+        {
+            std::cerr << "[-] Error: Benchmark failed. 0 frames passed validation.\n";
+            return 1;
         }
 
         double total = 0.0;
