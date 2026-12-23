@@ -2,6 +2,9 @@
 
 #include "sentinel/sdk/abi.hpp"
 #include "ccsds_guard/ccsds_guard.hpp"
+#if defined(SENTINEL_HAS_CENTURY_PILLARS)
+#include <century/cartridge_dispatch.hpp>
+#endif
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -13,12 +16,30 @@
 static const SentinelHostInterface *g_host = nullptr;
 static std::unique_ptr<ccsds_guard::pipeline::GuardEngine> g_guard_engine;
 
+#if defined(SENTINEL_HAS_CENTURY_PILLARS)
+namespace {
+constexpr uint32_t kRuleMalformedCart = 0xCA02U;
+
+inline void set_century_drop(SentinelDissectorResult &res,
+                             uint32_t rule_id,
+                             uint32_t score,
+                             const char *name) noexcept
+{
+    res.verdict = SENTINEL_VERDICT_KERNEL_DROP;
+    res.rule_id = rule_id;
+    res.threat_score = score;
+    std::strncpy(res.threat_name, name, sizeof(res.threat_name) - 1U);
+    res.threat_name[sizeof(res.threat_name) - 1U] = '\0';
+}
+} // namespace
+#endif
+
 [[nodiscard]] static inline float read_be_float32(const uint8_t *ptr) noexcept
 {
     const uint32_t bits = (static_cast<uint32_t>(ptr[0]) << 24) |
                           (static_cast<uint32_t>(ptr[1]) << 16) |
                           (static_cast<uint32_t>(ptr[2]) << 8) |
-                          static_cast<uint32_t>(ptr[3]);
+                          (static_cast<uint32_t>(ptr[3]);
     return std::bit_cast<float>(bits);
 }
 
@@ -31,7 +52,7 @@ static int plugin_init(const SentinelHostInterface *host_iface)
     if (g_host && g_host->log_message)
     {
         g_host->log_message(1, "CCSDSGuard",
-                            "Autonomous UAV Swarm & Satcom Defense Native Plugin Initialized (< 120 ns SLA).");
+                            "Autonomous UAV Swarm, Satcom & Century Aerospace Plugin Initialized (< 120 ns SLA).");
     }
     return 0;
 }
@@ -51,7 +72,39 @@ static SentinelDissectorResult plugin_dissect(const SentinelRawPacket *packet)
     res.semantic_tags = 0;
     res.threat_name[0] = '\0';
 
-    if (!packet || !packet->data || packet->length < 16 || !g_guard_engine)
+    if (!packet || !packet->data || !g_guard_engine)
+    {
+        return res;
+    }
+
+#if defined(SENTINEL_HAS_CENTURY_PILLARS)
+    namespace cd = sentinel::century::dispatch;
+    if (cd::is_cart_frame(packet->data, packet->length))
+    {
+        cd::DecodedFrame frame{};
+        const auto ds = cd::decode_cart_frame(packet->data, packet->length, frame);
+        if (ds == cd::DecodeStatus::MALFORMED)
+        {
+            set_century_drop(res, kRuleMalformedCart, 950U, "AERO_MALFORMED_CART_FRAME");
+            return res;
+        }
+        bool safe = false;
+        if (cd::dispatch_aerospace_pillars(frame, safe))
+        {
+            if (!safe)
+            {
+                set_century_drop(res, frame.pillar_id, 990U, "AERO_PILLAR_INVARIANT_BREACH");
+                if (g_host && g_host->emit_metric_counter)
+                {
+                    g_host->emit_metric_counter("aerospace_century_pillar_trips", 1ULL);
+                }
+            }
+        }
+        return res;
+    }
+#endif
+
+    if (packet->length < 16)
     {
         return res;
     }
