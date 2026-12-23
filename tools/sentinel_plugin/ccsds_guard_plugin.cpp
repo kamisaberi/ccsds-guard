@@ -19,6 +19,8 @@ static std::unique_ptr<ccsds_guard::pipeline::GuardEngine> g_guard_engine;
 #if defined(SENTINEL_HAS_CENTURY_PILLARS)
 namespace {
 constexpr uint32_t kRuleMalformedCart = 0xCA02U;
+constexpr uint32_t kMagicHvdc = 0x48564443U; // "HVDC" LE (owned by ics-guard)
+constexpr uint32_t kMagicSync = 0x53594E43U; // "SYNC" LE (owned by ics-guard)
 
 inline void set_century_drop(SentinelDissectorResult &res,
                              uint32_t rule_id,
@@ -79,28 +81,37 @@ static SentinelDissectorResult plugin_dissect(const SentinelRawPacket *packet)
 
 #if defined(SENTINEL_HAS_CENTURY_PILLARS)
     namespace cd = sentinel::century::dispatch;
-    if (cd::is_cart_frame(packet->data, packet->length))
+    if (packet->length >= 4U)
     {
-        cd::DecodedFrame frame{};
-        const auto ds = cd::decode_cart_frame(packet->data, packet->length, frame);
-        if (ds == cd::DecodeStatus::MALFORMED)
+        const uint32_t magic = cd::read_u32_le(packet->data);
+        if (magic == cd::kCartMagic)
         {
-            set_century_drop(res, kRuleMalformedCart, 950U, "AERO_MALFORMED_CART_FRAME");
-            return res;
-        }
-        bool safe = false;
-        if (cd::dispatch_aerospace_pillars(frame, safe))
-        {
-            if (!safe)
+            cd::DecodedFrame frame{};
+            const auto ds = cd::decode_cart_frame(packet->data, packet->length, frame);
+            if (ds == cd::DecodeStatus::MALFORMED)
             {
-                set_century_drop(res, frame.pillar_id, 990U, "AERO_PILLAR_INVARIANT_BREACH");
-                if (g_host && g_host->emit_metric_counter)
+                set_century_drop(res, kRuleMalformedCart, 950U, "AERO_MALFORMED_CART_FRAME");
+                return res;
+            }
+            bool safe = false;
+            if (cd::dispatch_aerospace_pillars(frame, safe))
+            {
+                if (!safe)
                 {
-                    g_host->emit_metric_counter("aerospace_century_pillar_trips", 1ULL);
+                    set_century_drop(res, frame.pillar_id, 990U, "AERO_PILLAR_INVARIANT_BREACH");
+                    if (g_host && g_host->emit_metric_counter)
+                    {
+                        g_host->emit_metric_counter("aerospace_century_pillar_trips", 1ULL);
+                    }
                 }
             }
+            return res;
         }
-        return res;
+        // Cooperative pass-through for legacy ics-guard wire frames ("HVDC" P31 / "SYNC" P41)
+        if (magic == kMagicHvdc || magic == kMagicSync)
+        {
+            return res;
+        }
     }
 #endif
 
