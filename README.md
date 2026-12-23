@@ -253,11 +253,34 @@ aryo lab uav-airgap-tripwire
 
 ---
 
-## 8. Academic Citation & Corporate Attribution
+<!-- CENTURY_PILLARS_SYNC_DEC2026 -->
 
-* **Preprint DOI**: CERN / Zenodo Permanent DOI: [`10.5281/zenodo.23598779`](https://doi.org/10.5281/zenodo.23598779)
-* **Founder & CTO**: Kamran Saberifard ([`github.com/kamisaberi`](https://github.com/kamisaberi))
-* **Corporate Entity**: Aryorithm Technologies B.V. (Amsterdam, The Netherlands)
-* **Websites**: [aryorithm.com](https://aryorithm.com) | [app.aryorithm.com](https://app.aryorithm.com) | [hub.aryorithm.com](https://hub.aryorithm.com)
+---
 
-© 2026 Aryorithm Technologies B.V. All Rights Reserved.
+## 8. Consolidated Century Pillars (`26 / 100`), Hardened Packages & Verified CTest
+
+Under the locked-in **Option A** architecture (zero thin mini-cartridges), **`ccsds-guard`** owns and enforces **26 Grand Strategic Pillars** inside `/usr/local/lib/blackbox/ccsds_guard_dissector_plugin.so` (leaving `libccsds_guard.so` ABI/SONAME unchanged):
+
+* **Wire-Dispatched `"CART"` Pillars (`26`):** `P13`, `P19`, `P20`, `P22`, `P24`, `P28`, `P30`, `P32`, `P35`, `P40`, `P42`, `P44`, `P49`, `P54`, `P56`, `P59`, `P62`, `P63`, `P66`, `P68`, `P72`, `P79`, `P80`, `P81`, `P82`, `P83`.
+* **Cooperative Wire Coexistence:** Explicitly passes through legacy `ics-guard` `"HVDC"` (`0x48564443U`) and `"SYNC"` (`0x53594E43U`) frames alongside foreign `"CART"` pillars.
+* **Graduated Packages:** `A2` (`tc_frame.cpp`, CCSDS 133.0-B-2) and `A4` (`rover_slip_cbf.cpp`).
+* **Verified CTest & Live Latencies (`7 / 7` Passing, `0.08 s`):**
+  * `TestCenturyDispatchCcsds` (`100k` frames): **`6.56871 ns/frame`** (`< 120 ns` SLA)
+  * `TestAll100PillarsIndustrial` (`P13` live `.so`): **`5.26324 ns/frame`**
+  * `aryo century audit-all`: **`26 / 26` passed**, **`5.481 ns/frame`**
+* **Closed-Loop RK4 Twins (`sentinel-century-pillars`):** `P24` (scramjet Kantrowitz ramp) and `P40` (ECLSS Dalton partial pressures) verified nominal + fault interception.
+* **Tracked Minor Debt & L4 Boundary:** Scoping the fallback UDP CCSDS branch by destination port/version bits on mixed live UDP networks remains tracked; physical spacecraft/aerospace hardware is not attached locally.
+
+```bash
+cmake -S /home/kami/ccsds-guard -B /home/kami/ccsds-guard/build -DCMAKE_BUILD_TYPE=Release
+cmake --build /home/kami/ccsds-guard/build -j"$(nproc)"
+ctest --test-dir /home/kami/ccsds-guard/build --output-on-failure -V
+sudo cmake --install /home/kami/ccsds-guard/build && sudo ldconfig
+```
+
+## 9. Academic Citation & Authorship
+
+* **Author & Chief Systems Architect:** Kamran Saberifard
+* **Affiliation:** Department of Computer Engineering, Mehr Astan University, Astaneh-ye Ashrafiyeh, Iran
+* **Contacts:** `kamran.saberifard@stu.mehrastan.ac.ir` · `kamran.saberifard@aryorithm.com` · `kamisaberi@gmail.com`
+* **DOIs:** `10.5281/zenodo.23598779` · `10.2139/ssrn.7753821`
