@@ -39,7 +39,7 @@ inline void set_century_drop(SentinelDissectorResult &res,
     const uint32_t bits = (static_cast<uint32_t>(ptr[0]) << 24) |
                           (static_cast<uint32_t>(ptr[1]) << 16) |
                           (static_cast<uint32_t>(ptr[2]) << 8) |
-                          (static_cast<uint32_t>(ptr[3]);
+                          static_cast<uint32_t>(ptr[3]);
     return std::bit_cast<float>(bits);
 }
 
