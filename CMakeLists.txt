@@ -250,3 +250,7 @@ configure_file(
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ccsds_guard.pc
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig
 )
+
+
+add_test(NAME TestAryoAerospaceCentury COMMAND $<TARGET_FILE:aryo-aerospace> verify-century)
+add_test(NAME TestAryoAerospaceOnnx COMMAND $<TARGET_FILE:aryo-aerospace> verify-onnx)
