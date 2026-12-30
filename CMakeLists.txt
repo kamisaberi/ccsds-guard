@@ -266,6 +266,7 @@ if(CBMC_BIN)
     add_test(
         NAME TestCbmcCcsdsFormal
         COMMAND ${CBMC_BIN}
+            -DCB_FORMAL_CBMC=1
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/formal/cbmc_ccsds_proof.c
             --bounds-check
             --pointer-check
