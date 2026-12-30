@@ -107,12 +107,17 @@ int main(void)
     bool ok1 = sw_check_and_update(&sw, s1);
     if (s1 > s0) {
         __CPROVER_assert(ok1, "Strictly newer sequence must always be accepted");
+    } else if (s1 == s0 || (s0 - s1) >= WINDOW_SIZE) {
+        __CPROVER_assert(!ok1, "Duplicate or stale-outside-window sequence must be rejected");
     } else {
-        __CPROVER_assert(!ok1, "Duplicate or older first-replay must be rejected");
+        __CPROVER_assert(ok1, "Unseen out-of-order sequence inside 128-bit window must be accepted");
     }
 
     bool ok_replay_s0 = sw_check_and_update(&sw, s0);
     __CPROVER_assert(!ok_replay_s0, "Replaying s0 must unconditionally reject");
+
+    bool ok_replay_s1 = sw_check_and_update(&sw, s1);
+    __CPROVER_assert(!ok_replay_s1, "Replaying s1 must unconditionally reject");
 
     actuator_airgap_t ag = {0U, 0ULL};
     ag.state = 1U;
